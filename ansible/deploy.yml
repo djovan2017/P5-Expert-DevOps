@@ -1,0 +1,75 @@
+---
+- name: Déploiement de l'application Angular avec Nginx
+  hosts: webservers
+  become: true
+
+  vars:
+    app_dir: /var/www/olympic-games-starter
+
+  tasks:
+
+    - name: Mettre à jour le cache APT
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Installer le serveur Nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Créer le répertoire de l'application Angular
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Déployer les fichiers de l'application Angular
+      ansible.builtin.copy:
+        src: app/olympic-games-starter/
+        dest: "{{ app_dir }}/"
+        owner: root
+        group: root
+        mode: '0644'
+        directory_mode: '0755'
+
+    - name: Déployer la configuration Nginx
+      ansible.builtin.copy:
+        src: files/nginx.conf
+        dest: /etc/nginx/sites-available/olympic-games
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Redémarrer Nginx
+
+    - name: Activer le site Angular
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/olympic-games
+        dest: /etc/nginx/sites-enabled/olympic-games
+        state: link
+      notify: Redémarrer Nginx
+
+    - name: Désactiver le site Nginx par défaut
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Redémarrer Nginx
+
+    - name: Vérifier la configuration Nginx
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Démarrer et activer le service Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+
+    - name: Redémarrer Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: restarted

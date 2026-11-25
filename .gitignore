@@ -1,0 +1,43 @@
+# Terraform - fichiers locaux
+**/.terraform/*
+
+# Terraform - fichiers d'état
+*.tfstate
+*.tfstate.*
+
+# Terraform - variables sensibles
+*.tfvars
+*.tfvars.json
+
+# Terraform - plans et logs
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+.terraform.tfstate.lock.info
+
+# Identifiants et secrets
+.aws/
+.ssh/
+.env
+.env.*
+*.pem
+*.key
+id_rsa
+id_ed25519
+
+# Ansible
+*.retry
+.vault_pass
+
+# Fichiers temporaires
+*.swp
+*.bak
+*~
+
+# Captures d'écran personnelles
+preuves/
+
+# Fichiers d'installation AWS CLI
+/aws/
+/awscliv2.zip
