@@ -1,294 +1,261 @@
 # Projet 5 – Expert DevOps
 
-## Exercice 1 – Automatisation du provisionnement et du déploiement
+## 1. Présentation du projet
 
-### 1. Présentation du projet
+Ce dépôt contient les réalisations du projet 5 de la formation Expert DevOps d'OpenClassrooms.
 
-Ce projet, réalisé dans le cadre de la formation Expert DevOps d'OpenClassrooms, a pour objectif d'automatiser le provisionnement d'une infrastructure cloud et le déploiement d'une application Angular.
+Ce projet a pour objectif de mettre en pratique plusieurs compétences fondamentales du DevOps :
 
-Terraform permet de provisionner l'infrastructure AWS, tandis qu'Ansible assure la configuration du serveur et le déploiement de l'application avec Nginx.
+- Infrastructure as Code (IaC).
+- Automatisation du provisionnement cloud.
+- Gestion de configuration.
+- Automatisation du déploiement applicatif.
+- Conteneurisation.
+- Monitoring et logging.
+- Analyse et visualisation des données.
+- Gestion du cycle de vie des infrastructures.
 
-### 2. Technologies utilisées
+## 2. Organisation du projet
 
-| Technologie | Version utilisée | Fonction |
-|---|---|---|
-| Terraform | 1.17.2 | Infrastructure as Code |
-| AWS CLI | 2.41.0 | Administration AWS |
-| Ansible Core | 2.16.3 | Gestion de configuration |
-| Ubuntu | 24.04 LTS | Système d'exploitation |
-| AWS EC2 | t3.micro | Serveur cloud |
-| Nginx | 1.24.0 | Serveur web |
-| Angular | Application précompilée | Application web |
-| Git | — | Gestion de versions |
-
-### 3. Architecture de la solution
-
-```text
-Poste de travail local
-        |
-        | Terraform / API AWS
-        v
-Infrastructure AWS
-        |
-        v
-Instance EC2 - Ubuntu 24.04
-        ^
-        | SSH / Ansible
-        |
-Poste de travail local
-
-Navigateur --> HTTP (80) --> Nginx --> Application Angular
-```
-
-L'infrastructure est déployée dans la région AWS `eu-north-1` (Stockholm).
-
-### 4. Structure du projet
+Le projet est organisé par exercice et par environnement de déploiement.
 
 ```text
 Projet_5/
+├── Exercice_1/
+│   ├── README.md
+│   └── aws/
+│       ├── terraform/
+│       │   ├── .terraform.lock.hcl
+│       │   ├── main.tf
+│       │   ├── variables.tf
+│       │   ├── outputs.tf
+│       │   └── terraform.tfvars.example
+│       └── ansible/
+│           ├── hosts
+│           ├── deploy.yml
+│           ├── files/
+│           │   └── nginx.conf
+│           └── app/
+│               └── olympic-games-starter/
+├── Exercice_2/
+│   ├── README.md
+│   └── docker/
+│       ├── README.md
+│       ├── docker-compose.yml
+│       └── kibana/
+│           └── dashboard-nginx.ndjson
+├── preuves/
+│   ├── exercice_1/
+│   └── exercice_2/
 ├── .gitignore
-├── README.md
-├── terraform/
-│   ├── .terraform.lock.hcl
-│   ├── main.tf
-│   ├── variables.tf
-│   ├── outputs.tf
-│   └── terraform.tfvars.example
-└── ansible/
-    ├── hosts
-    ├── deploy.yml
-    ├── files/
-    │   └── nginx.conf
-    └── app/
-        └── olympic-games-starter/
+└── README.md
 ```
 
-### 5. Prérequis
+Le dossier `preuves/` est conservé localement et exclu du dépôt Git.
 
-- Un compte AWS actif.
-- Un utilisateur ou rôle IAM disposant des autorisations nécessaires.
-- AWS CLI installé.
-- Terraform installé.
-- Ansible installé.
-- Git installé.
-- Une connexion Internet.
+## 3. Exercice 1 – Automatisation du provisionnement et du déploiement
 
-### 6. Configuration AWS
+### Objectif
 
-Configurer le profil AWS utilisé par Terraform :
+Automatiser le provisionnement d'une infrastructure AWS et le déploiement d'une application Angular à l'aide de Terraform et d'Ansible.
 
-```bash
-aws configure --profile p5-devops
-```
+### Technologies utilisées
 
-Renseigner les identifiants AWS, la région `eu-north-1` et le format de sortie `json`.
+- AWS EC2.
+- Terraform.
+- Ansible.
+- Ubuntu.
+- Nginx.
+- Angular.
 
-Vérifier l'authentification :
-
-```bash
-aws sts get-caller-identity --profile p5-devops
-```
-
-### 7. Configuration SSH
-
-Créer une paire de clés SSH si elle n'existe pas déjà :
-
-```bash
-ssh-keygen -t ed25519 -f ~/.ssh/p5_aws_ed25519
-```
-
-La clé publique sera importée dans AWS par Terraform. La clé privée reste exclusivement sur le poste local.
-
-### 8. Provisionnement avec Terraform
-
-Se placer dans le répertoire Terraform :
-
-```bash
-cd terraform
-```
-
-Créer le fichier de variables local :
-
-```bash
-cp terraform.tfvars.example terraform.tfvars
-```
-
-Modifier `terraform.tfvars` en remplaçant l'adresse d'exemple par sa propre adresse IPv4 publique, suivie du suffixe `/32`.
-
-Initialiser et valider Terraform :
-
-```bash
-terraform init
-terraform fmt
-terraform validate
-```
-
-Prévisualiser puis créer l'infrastructure :
-
-```bash
-terraform plan
-terraform apply
-```
-
-Terraform provisionne les ressources suivantes :
-
-- Une instance EC2 Ubuntu 24.04 de type t3.micro.
-- Une paire de clés SSH AWS.
-- Un groupe de sécurité.
-- Trois règles de sécurité entrantes.
-- Une règle de sécurité sortante.
-
-Récupérer l'adresse IP publique :
-
-```bash
-terraform output -raw public_ip
-```
-
-### 9. Configuration de l'inventaire Ansible
-
-Se placer dans le répertoire Ansible :
-
-```bash
-cd ../ansible
-```
-
-Modifier le fichier `hosts` en remplaçant l'adresse IP fictive par l'adresse IP publique obtenue avec Terraform.
-
-Vérifier l'inventaire :
-
-```bash
-ansible-inventory -i hosts --graph
-```
-
-Vérifier l'empreinte SSH du serveur auprès d'AWS avant d'accepter sa clé d'hôte.
-
-Tester la connectivité :
-
-```bash
-ansible all -i hosts -m ping
-```
-
-Résultat attendu :
+### Architecture
 
 ```text
-my-vm | SUCCESS => {
-    "changed": false,
-    "ping": "pong"
-}
+Terraform --> Infrastructure AWS --> Instance EC2
+                                          |
+Ansible --------------------------------->|
+                                          v
+                                    Nginx + Angular
+                                          ^
+                                          |
+                                      Navigateur
 ```
 
-### 10. Déploiement avec Ansible
+### Réalisations
 
-Vérifier la syntaxe du playbook :
+- Provisionnement automatisé d'une instance EC2.
+- Configuration des règles de sécurité AWS.
+- Configuration de l'accès SSH.
+- Installation et configuration de Nginx.
+- Déploiement automatique de l'application Angular.
+- Vérification de l'accessibilité HTTP.
+- Validation de l'idempotence Ansible.
+- Destruction complète des ressources provisionnées.
 
-```bash
-ansible-playbook -i hosts --syntax-check deploy.yml
-```
+### Résultats
 
-Exécuter le déploiement :
+| Indicateur | Résultat |
+|---|---|
+| Ressources AWS provisionnées | 7 |
+| Connectivité Ansible | Validée |
+| Réponse HTTP | 200 OK |
+| Modifications lors du deuxième déploiement Ansible | 0 |
+| Ressources AWS détruites | 7 |
+| Ressources restantes dans l'état Terraform | 0 |
 
-```bash
-ansible-playbook -i hosts deploy.yml
-```
+L'infrastructure AWS a été détruite après les tests afin de préserver les crédits disponibles.
 
-Le playbook automatise les opérations suivantes :
+### Documentation
 
-- Mise à jour du cache APT.
-- Installation de Nginx.
-- Création du répertoire de l'application.
-- Déploiement des fichiers Angular.
-- Configuration de Nginx.
-- Activation du site Angular.
-- Désactivation du site Nginx par défaut.
-- Vérification de la configuration Nginx.
-- Démarrage et activation du service.
-- Redémarrage de Nginx via un handler en cas de modification de sa configuration.
+[Consulter la documentation complète de l'exercice 1](Exercice_1/README.md)
 
-### 11. Vérification du déploiement
+## 4. Exercice 2 – Monitoring et logging avec la stack ELK
 
-Accéder à l'application depuis un navigateur en utilisant l'adresse IP publique de l'instance EC2 sur le port HTTP 80.
+### Objectif
 
-Vérifier également la réponse HTTP avec :
+Mettre en place une solution permettant d'indexer, d'explorer et de visualiser des journaux d'accès Nginx.
 
-```bash
-curl -I "http://$(terraform -chdir=../terraform output -raw public_ip)"
-```
+### Environnement Docker
 
-Résultat attendu :
+La solution locale repose sur Docker Compose, Elasticsearch et Kibana.
 
 ```text
-HTTP/1.1 200 OK
+Journaux Nginx
+      |
+      v
+Importation depuis Kibana
+      |
+      v
+Elasticsearch
+      |
+      v
+Kibana
+      |
+      v
+Dashboard de monitoring
 ```
 
-### 12. Test d'idempotence
+### Réalisations
 
-Exécuter une deuxième fois le playbook :
+- Déploiement d'Elasticsearch et de Kibana.
+- Importation des journaux Nginx.
+- Création de l'index `nginx-access`.
+- Exploration des données avec Discover.
+- Création de trois visualisations.
+- Création d'un tableau de bord de monitoring.
+- Exportation des objets Kibana au format NDJSON.
+- Conservation des données dans un volume Docker persistant.
 
-```bash
-ansible-playbook -i hosts deploy.yml
-```
+### Visualisations réalisées
 
-Résultats obtenus lors des tests du 25 novembre 2026 :
+| Visualisation | Description |
+|---|---|
+| Donut | Répartition des verbes HTTP |
+| Histogramme | Volume de données envoyées par tranche de 12 heures |
+| Histogramme empilé | Top 5 des requêtes HTTP par tranche de 12 heures |
 
-| Indicateur | Première exécution | Deuxième exécution |
-|---|---:|---:|
-| ok | 11 | 10 |
-| changed | 8 | 0 |
-| unreachable | 0 | 0 |
-| failed | 0 | 0 |
-| Redémarrage Nginx | Oui | Non |
+### Résultats
 
-Ces résultats démontrent l'idempotence du playbook dans les conditions testées.
+| Indicateur | Résultat |
+|---|---|
+| Documents indexés | 14 496 |
+| Index Elasticsearch | nginx-access |
+| Visualisations réalisées | 3 |
+| Tableau de bord | Monitoring et logging - Nginx |
+| Export Kibana | dashboard-nginx.ndjson |
+| Persistance des données après redémarrage | Validée |
 
-### 13. Sécurité
+### Variante AWS
 
-Les mesures suivantes ont été mises en place :
+Une réalisation complémentaire avec Amazon OpenSearch Service et OpenSearch Dashboards est envisagée.
 
-- Restriction de l'accès SSH direct à une adresse IPv4 autorisée.
-- Règle SSH dédiée à EC2 Instance Connect.
-- Authentification SSH par clé.
-- Utilisation d'un profil AWS CLI.
-- Exclusion des fichiers sensibles via `.gitignore`.
-- Vérification de la configuration Nginx avant son redémarrage.
+Sa mise en œuvre dépend de sa faisabilité technique et financière dans le cadre de l'offre gratuite AWS utilisée pour le projet.
 
-Le port HTTP 80 est accessible publiquement pour permettre la consultation de l'application.
+### Documentation
 
-L'utilisation de HTTPS n'entre pas dans le périmètre de cet exercice pédagogique.
+- [Présentation générale de l'exercice 2](Exercice_2/README.md)
+- [Documentation technique de l'environnement Docker](Exercice_2/docker/README.md)
 
-### 14. Destruction de l'infrastructure
+## 5. Technologies et versions
 
-Afin d'éviter une consommation inutile des crédits AWS, détruire l'infrastructure après utilisation :
+| Technologie | Version utilisée |
+|---|---|
+| Ubuntu | 24.04 LTS |
+| Terraform | 1.17.2 |
+| AWS CLI | 2.41.0 |
+| Ansible Core | 2.16.3 |
+| Nginx | 1.24.0 |
+| Docker | 29.8.0 |
+| Docker Compose | 5.5.1 |
+| Elasticsearch | 7.14.0 |
+| Kibana | 7.14.0 |
 
-```bash
-cd ../terraform
-terraform plan -destroy
-terraform destroy
-```
+## 6. Sécurité
 
-Vérifier l'absence de ressources dans l'état Terraform :
+Plusieurs mesures de sécurité ont été appliquées au cours de la réalisation du projet :
 
-```bash
-terraform state list
-```
+- Restriction des accès SSH.
+- Authentification par clé SSH.
+- Utilisation d'un profil AWS CLI dédié.
+- Exclusion des identifiants et fichiers sensibles du dépôt Git.
+- Exposition locale des services Elasticsearch et Kibana.
+- Destruction des ressources AWS après utilisation.
 
-Lors de la réalisation de l'exercice, Terraform a confirmé la destruction des sept ressources provisionnées.
+Le fichier `.gitignore` permet notamment d'exclure les fichiers d'état Terraform, les fichiers de variables sensibles, les clés privées et les captures d'écran.
 
-### 15. Résultats obtenus
+Les environnements réalisés sont destinés à un usage pédagogique et ne constituent pas des configurations de production.
 
-- Provisionnement Terraform réussi.
-- Connectivité Ansible validée.
-- Déploiement automatique de Nginx et Angular réussi.
-- Application accessible depuis un navigateur.
-- Réponse HTTP 200.
-- Idempotence Ansible validée.
-- Destruction complète des ressources gérées par Terraform.
+## 7. Livrables
 
-Les captures d'écran de réalisation sont conservées localement dans le dossier `preuves/exercice_1/`.
+| Livrable | Emplacement |
+|---|---|
+| Configuration Terraform | `Exercice_1/aws/terraform/` |
+| Configuration Ansible | `Exercice_1/aws/ansible/` |
+| Documentation de l'exercice 1 | `Exercice_1/README.md` |
+| Documentation de l'exercice 2 | `Exercice_2/README.md` |
+| Configuration Docker Compose | `Exercice_2/docker/docker-compose.yml` |
+| Documentation Docker | `Exercice_2/docker/README.md` |
+| Export du tableau de bord Kibana | `Exercice_2/docker/kibana/dashboard-nginx.ndjson` |
+| Captures de l'exercice 1 | `preuves/exercice_1/` |
+| Captures de l'exercice 2 | `preuves/exercice_2/` |
 
-### 16. Conclusion
+Les captures d'écran sont conservées séparément du dépôt Git pour la présentation et l'évaluation du projet.
 
-Ce projet met en pratique les principes fondamentaux du DevOps : Infrastructure as Code, automatisation, gestion de configuration, reproductibilité et idempotence.
+## 8. État d'avancement
 
-L'association de Terraform et d'Ansible permet d'automatiser le cycle de vie de l'infrastructure, depuis sa création jusqu'à sa destruction.
+| Réalisation | Statut |
+|---|---|
+| Exercice 1 – Infrastructure AWS | Terminé |
+| Exercice 1 – Déploiement Ansible | Terminé |
+| Exercice 1 – Test d'idempotence | Validé |
+| Exercice 1 – Destruction des ressources | Validée |
+| Exercice 2 – Environnement Docker | Terminé |
+| Exercice 2 – Importation des logs | Terminée |
+| Exercice 2 – Visualisations | Terminées |
+| Exercice 2 – Tableau de bord | Terminé |
+| Exercice 2 – Export Kibana | Réalisé |
+| Exercice 2 – Variante AWS | À étudier |
+| Documentation technique | Rédigée |
 
-L'application Angular utilisée est fournie par OpenClassrooms dans le dépôt `OpenClassrooms-Student-Center/DevOps-4091`.
+Les configurations Terraform, Ansible et Docker Compose ont été vérifiées après la réorganisation du projet.
+
+Le redéploiement complet depuis la nouvelle arborescence et la réimportation du tableau de bord dans un nouvel environnement n'ont pas encore été testés.
+
+## 9. Ressources pédagogiques
+
+Les fichiers de départ, l'application Angular et les journaux Nginx sont fournis par OpenClassrooms.
+
+- [Starter-kit du projet](https://github.com/OpenClassrooms-Student-Center/DevOps-4091)
+- [Documentation Terraform](https://developer.hashicorp.com/terraform/docs)
+- [Documentation Ansible](https://docs.ansible.com/)
+- [Documentation AWS](https://docs.aws.amazon.com/)
+- [Documentation Docker](https://docs.docker.com/)
+- [Documentation Elastic](https://www.elastic.co/guide/)
+
+## 10. Conclusion
+
+Ce projet permet de mettre en pratique une démarche DevOps associant automatisation des infrastructures, gestion de configuration, déploiement applicatif, conteneurisation et observabilité.
+
+Les réalisations démontrent la capacité à automatiser le cycle de vie d'une infrastructure cloud et à exploiter des journaux techniques pour construire des indicateurs de monitoring.
+
+La documentation et l'organisation du dépôt facilitent la compréhension, la maintenance et la reproduction des différentes réalisations.
