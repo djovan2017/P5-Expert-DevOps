@@ -1,0 +1,4 @@
+# Adresse IPv4 publique autorisée à se connecter en SSH.
+# Remplacer cette adresse d'exemple par votre propre IPv4 publique.
+
+ssh_allowed_cidr = "203.0.113.10/32"

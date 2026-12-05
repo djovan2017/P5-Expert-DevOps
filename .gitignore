@@ -41,3 +41,11 @@ preuves/
 # Fichiers d'installation AWS CLI
 /aws/
 /awscliv2.zip
+
+# Exercice 2 - Journaux Nginx bruts
+/Exercice_2/aws/samples/nginx-access.log
+
+# Python - Fichiers generes
+__pycache__/
+*.pyc
+*.pyo

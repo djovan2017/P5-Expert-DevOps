@@ -1,0 +1,95 @@
+# ==========================================
+# PROJET P5 - EXPERT DEVOPS
+# Exercice 2 - Monitoring et logging
+# Deploiement OpenSearch avec Ansible
+# ==========================================
+
+---
+- name: Deployer OpenSearch sur AWS EC2
+  hosts: monitoring
+  become: true
+
+  vars:
+    opensearch_dir: /opt/p5-opensearch
+
+  tasks:
+
+    - name: Mettre a jour le cache APT
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Installer Docker et Docker Compose
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+        state: present
+
+    - name: Demarrer et activer le service Docker
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Verifier la configuration memoire du noyau
+      ansible.builtin.command:
+        cmd: sysctl -n vm.max_map_count
+      register: max_map_count
+      changed_when: false
+
+    - name: Verifier les prerequis OpenSearch
+      ansible.builtin.assert:
+        that:
+          - max_map_count.stdout | int >= 262144
+        fail_msg: "vm.max_map_count doit etre au moins egal a 262144."
+
+    - name: Creer le repertoire OpenSearch
+      ansible.builtin.file:
+        path: "{{ opensearch_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Transferer le fichier Docker Compose
+      ansible.builtin.copy:
+        src: files/docker-compose.yml
+        dest: "{{ opensearch_dir }}/docker-compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Valider la configuration Docker Compose
+      ansible.builtin.command:
+        cmd: docker compose config --quiet
+        chdir: "{{ opensearch_dir }}"
+      changed_when: false
+
+    - name: Demarrer la stack OpenSearch
+      ansible.builtin.command:
+        cmd: docker compose up -d
+        chdir: "{{ opensearch_dir }}"
+      register: compose_result
+      changed_when: >
+        'Started' in compose_result.stderr or
+        'Created' in compose_result.stderr or
+        'Recreated' in compose_result.stderr
+
+    - name: Attendre la disponibilite de OpenSearch
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9200
+        status_code: 200
+      register: opensearch_status
+      until: opensearch_status.status == 200
+      retries: 30
+      delay: 10
+
+    - name: Attendre la disponibilite de OpenSearch Dashboards
+      ansible.builtin.uri:
+        url: http://127.0.0.1:5601/api/status
+        status_code: 200
+      register: dashboards_status
+      until: dashboards_status.status == 200
+      retries: 30
+      delay: 10
