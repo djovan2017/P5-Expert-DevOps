@@ -12,6 +12,7 @@ Ce projet a pour objectif de mettre en pratique plusieurs compétences fondament
 - Automatisation du déploiement applicatif.
 - Conteneurisation.
 - Monitoring et logging.
+- Répartition de charge et résilience applicative.
 - Indexation, analyse et visualisation des données.
 - Sécurisation des accès aux infrastructures.
 - Gestion du cycle de vie des infrastructures.
@@ -24,6 +25,7 @@ Ce projet a pour objectif de mettre en pratique plusieurs compétences fondament
 | Exercice 1 – Déploiement applicatif sur AWS | Terraform, Ansible, EC2, Nginx, Angular | Terminé |
 | Exercice 2 – Monitoring et logging local | Docker Compose, Elasticsearch, Kibana | Terminé |
 | Exercice 2 – Monitoring et logging sur AWS | Terraform, Ansible, EC2, Docker Compose, OpenSearch, Python | Terminé |
+| Exercice 3 – Load Balancer HAProxy sur AWS | Terraform, EC2, Docker, HAProxy | Tests techniques terminés |
 
 La réalisation AWS de l'exercice 2 constitue un approfondissement complémentaire permettant de réutiliser les pratiques d'automatisation mises en œuvre dans l'exercice 1.
 
@@ -76,10 +78,20 @@ Projet_5/
 │       │   └── import_nginx_logs.py
 │       └── samples/
 │           └── nginx-access.log
+├── Exercice_3/
+│   ├── README.md
+│   └── aws/
+│       ├── README.md
+│       ├── main.tf
+│       ├── install-webserver.sh
+│       ├── haproxy.cfg
+│       ├── terraform.tfvars.example
+│       └── .terraform.lock.hcl
 ├── preuves/
 │   ├── exercice_1/
-│   └── exercice_2/
-│       └── aws/
+│   ├── exercice_2/
+│   │   └── aws/
+│   └── exercice_3/
 ├── .gitignore
 └── README.md
 ```
@@ -232,7 +244,6 @@ Poste de travail local
 │
 └── Navigateur
     └── Accès via tunnel SSH
-
 AWS — eu-north-1 (Stockholm)
 │
 └── Instance EC2 — m7i-flex.large
@@ -345,7 +356,56 @@ Dans OpenSearch Dashboards, cet intervalle peut évoluer automatiquement selon l
 - [Documentation technique de l'environnement Docker](Exercice_2/docker/README.md)
 - [Documentation technique de l'environnement AWS/OpenSearch](Exercice_2/aws/README.md)
 
-## 5. Technologies et versions
+## 5. Exercice 3 – Load Balancer HAProxy sur AWS
+
+### 5.1. Objectif et architecture
+
+Mettre en place un répartiteur de charge HTTP devant deux instances de la même application web, en utilisant le mode AWS du starter-kit.
+
+```mermaid
+flowchart LR
+    Client[Navigateur] -->|HTTP 80| LB[HAProxy - EC2]
+    LB -->|HTTP 80| W0[Webserver 0 - EC2]
+    LB -->|HTTP 80| W1[Webserver 1 - EC2]
+```
+
+Trois instances t3.micro sous Ubuntu 24.04 LTS ont été déployées dans la région eu-north-1. Les deux serveurs applicatifs exécutent nginxdemos/hello dans Docker. HAProxy communique avec eux via leurs IP privées.
+
+### 5.2. Réalisations
+
+- Adaptation minimale du starter-kit Terraform : région, AMI, restriction SSH et correction finale du format de clé locale.
+- Conservation du script Bash d'installation, sans ajout d'Ansible.
+- Configuration du frontend HTTP sur le port 80 et du backend Round Robin.
+- Contrôles HTTP GET / avec code attendu 200, intervalle 2 s, timeout de contrôle 2 s, fall 3 et rise 2.
+- Arrêt manuel puis redémarrage du conteneur du serveur 0.
+- Vérification de la continuité après détection et de la réintégration automatique.
+- Récupération du fichier haproxy.cfg et comparaison des empreintes SHA-256.
+- Destruction des sept ressources Terraform.
+
+### 5.3. Résultats
+
+| Test | Résultat observé |
+|---|---|
+| Round Robin initial | 10 réponses, 5 par serveur |
+| Contrôles HTTP | Deux serveurs UP, L7OK, HTTP 200 |
+| Panne applicative | Serveur 0 DOWN, L4CON ; serveur 1 UP |
+| Continuité après détection | 9 réponses réussies du serveur 1, test interrompu manuellement |
+| Rétablissement | Deux serveurs UP sans redémarrage de HAProxy |
+| Round Robin après rétablissement | 10 réponses, 5 par serveur |
+| Intégrité du livrable | Empreintes locale et distante identiques |
+| Ressources Terraform détruites | 7 |
+
+Le champ Server name distingue les deux applications ; leur adresse Docker interne peut être identique sur des hôtes distincts. Les tests ne garantissent pas une absence d'erreurs pendant la détection de la panne.
+
+### 5.4. Documentation et livrable
+
+- [Présentation de l'exercice 3](Exercice_3/README.md)
+- [Guide technique AWS](Exercice_3/aws/README.md)
+- [Livrable HAProxy](Exercice_3/aws/haproxy.cfg)
+
+Les IP privées du livrable doivent être actualisées lors d'un nouveau déploiement. La correction finale de la clé SSH a été validée localement avec Terraform, sans nouveau provisionnement AWS.
+
+## 6. Technologies et versions
 
 | Technologie | Version utilisée |
 |---|---|
@@ -363,8 +423,10 @@ Dans OpenSearch Dashboards, cet intervalle peut évoluer automatiquement selon l
 | OpenSearch | 2.19.4 |
 | OpenSearch Dashboards | 2.19.4 |
 | Python | 3.12.3 |
+| HAProxy – Exercice 3 | 2.8.30 |
+| Nginx – Exercice 3 | 1.29.1 (image de démonstration observée) |
 
-## 6. Compétences DevOps mobilisées
+## 7. Compétences DevOps mobilisées
 
 | Domaine | Mise en pratique |
 |---|---|
@@ -383,8 +445,10 @@ Dans OpenSearch Dashboards, cet intervalle peut évoluer automatiquement selon l
 | Gestion des coûts | Arrêt et destruction des ressources cloud |
 | Gestion de versions | Git et GitHub |
 | Documentation | README et procédures techniques |
+| Load Balancing | HAProxy et Round Robin |
+| Résilience applicative | Health Checks HTTP, exclusion et réintégration automatiques |
 
-## 7. Sécurité
+## 8. Sécurité
 
 Plusieurs mesures de sécurité ont été appliquées au cours de la réalisation du projet :
 
@@ -398,6 +462,7 @@ Plusieurs mesures de sécurité ont été appliquées au cours de la réalisatio
 - Chiffrement du disque EBS de l'exercice 2.
 - Utilisation obligatoire d'IMDSv2 pour l'instance EC2 de l'exercice 2.
 - Destruction des ressources AWS après utilisation.
+- Communications HAProxy vers les backends via les IP privées et protection des fichiers d’état de l’exercice 3.
 
 Le fichier `.gitignore` permet notamment d'exclure les fichiers d'état Terraform, les fichiers de variables sensibles, les clés privées et les captures d'écran.
 
@@ -407,9 +472,9 @@ Les environnements réalisés sont destinés à un usage pédagogique et ne cons
 
 Les mécanismes de sécurité applicative d'Elasticsearch et d'OpenSearch sont désactivés dans les environnements de formation utilisés.
 
-## 8. Gestion du cycle de vie et des coûts AWS
+## 9. Gestion du cycle de vie et des coûts AWS
 
-Les deux exercices AWS ont été réalisés en conservant le compte sur son plan gratuit, sans passage volontaire au plan payant.
+Les trois réalisations AWS ont été effectuées en conservant le compte sur son plan gratuit, sans passage volontaire au plan payant.
 
 Les ressources ont été provisionnées uniquement pour les besoins des déploiements et des tests.
 
@@ -419,9 +484,12 @@ Les ressources ont été provisionnées uniquement pour les besoins des déploie
 |---|---:|---:|---:|
 | Exercice 1 – Angular | 7 | 7 | 0 |
 | Exercice 2 – OpenSearch | 5 | 5 | 0 |
-| Total | 12 | 12 | 0 |
+| Exercice 3 – HAProxy | 7 | 7 | 0 |
+| Total des déploiements initiaux | 19 | 19 | 0 |
 
-Les deux infrastructures AWS ont été détruites après validation de leur fonctionnement.
+Ce bilan exclut les reprovisionnements de démonstration.
+
+Les trois infrastructures AWS ont été détruites après validation de leur fonctionnement.
 
 Pour l'exercice 2, la résiliation de l'instance EC2 et la suppression du volume EBS ont également été vérifiées dans la console AWS.
 
@@ -431,9 +499,9 @@ L'éligibilité des instances au Free Tier ne garantit pas une absence de consom
 
 Le coût définitif des expérimentations n'a pas été établi.
 
-## 9. Livrables
+## 10. Livrables
 
-### 9.1. Exercice 1
+### 10.1. Exercice 1
 
 | Livrable | Emplacement |
 |---|---|
@@ -442,7 +510,7 @@ Le coût définitif des expérimentations n'a pas été établi.
 | Documentation technique | `Exercice_1/README.md` |
 | Captures d'écran | `preuves/exercice_1/` |
 
-### 9.2. Exercice 2 – Docker
+### 10.2. Exercice 2 – Docker
 
 | Livrable | Emplacement |
 |---|---|
@@ -452,7 +520,7 @@ Le coût définitif des expérimentations n'a pas été établi.
 | Export du tableau de bord Kibana | `Exercice_2/docker/kibana/dashboard-nginx.ndjson` |
 | Captures d'écran | `preuves/exercice_2/` |
 
-### 9.3. Exercice 2 – AWS
+### 10.3. Exercice 2 – AWS
 
 | Livrable | Emplacement |
 |---|---|
@@ -465,11 +533,22 @@ Le coût définitif des expérimentations n'a pas été établi.
 | Documentation AWS | `Exercice_2/aws/README.md` |
 | Captures complémentaires | `preuves/exercice_2/aws/` |
 
+### 10.4. Exercice 3 – AWS
+
+| Livrable | Emplacement |
+|---|---|
+| Configuration HAProxy (livrable principal) | `Exercice_3/aws/haproxy.cfg` |
+| Configuration Terraform | `Exercice_3/aws/main.tf` |
+| Script d'installation | `Exercice_3/aws/install-webserver.sh` |
+| Documentation générale | `Exercice_3/README.md` |
+| Documentation AWS | `Exercice_3/aws/README.md` |
+| Captures complémentaires (inventaire à vérifier) | `preuves/exercice_3/` |
+
 Les captures d'écran sont conservées séparément du dépôt Git pour la présentation et l'évaluation du projet.
 
 Les exports NDJSON contiennent les objets de visualisation, mais pas les journaux Nginx indexés.
 
-## 10. État d'avancement
+## 11. État d'avancement
 
 | Réalisation | Statut |
 |---|---|
@@ -493,18 +572,25 @@ Les exports NDJSON contiennent les objets de visualisation, mais pas les journau
 | Exercice 2 – Test de persistance AWS | Validé |
 | Exercice 2 – Export OpenSearch Dashboards | Réalisé |
 | Exercice 2 – Destruction des ressources AWS | Validée |
+| Exercice 3 – Provisionnement et configuration HAProxy | Terminé |
+| Exercice 3 – Round Robin et Health Checks | Validés |
+| Exercice 3 – Continuité après détection et réintégration | Validées |
+| Exercice 3 – Intégrité du livrable et destruction AWS | Validées |
+| Exercice 3 – Captures et publication GitHub | À finaliser |
 | Documentation technique | Rédigée |
 
 Ces statuts correspondent aux réalisations et validations techniques effectuées pendant le projet. Ils ne constituent pas une validation pédagogique officielle.
 
-## 11. Limites et perspectives d'amélioration
+## 12. Limites et perspectives d'amélioration
 
 Les solutions mises en œuvre sont adaptées à un environnement pédagogique.
 
 Les principales limites identifiées sont :
 
 - Utilisation d'architectures à nœud unique.
-- Absence de haute disponibilité.
+- Absence de haute disponibilité complète : HAProxy reste un point unique de défaillance et les trois instances de l’exercice 3 partagent une zone de disponibilité.
+- Exercice 3 : HTTP non chiffré, backends directement accessibles sur le port 80, absence de tests de charge et de mesure des délais de basculement.
+- Exercice 3 : plusieurs réglages de Health Checks non comparés expérimentalement et correction SSH finale non retestée sur AWS.
 - Sécurité applicative désactivée pour Elasticsearch et OpenSearch.
 - Importation ponctuelle de journaux historiques.
 - Absence de collecte continue des logs.
@@ -518,6 +604,7 @@ Les principales limites identifiées sont :
 Des améliorations pourraient être envisagées dans un contexte de production :
 
 - Mise en place de clusters distribués.
+- Redondance HAProxy, architecture multi-AZ et tests de charge.
 - Activation de l'authentification applicative.
 - Chiffrement TLS.
 - Gestion centralisée des secrets.
@@ -527,7 +614,7 @@ Des améliorations pourraient être envisagées dans un contexte de production :
 - Supervision des métriques système.
 - Intégration dans une chaîne CI/CD.
 
-## 12. Ressources pédagogiques et documentaires
+## 13. Ressources pédagogiques et documentaires
 
 Les fichiers de départ, l'application Angular et les journaux Nginx sont fournis par OpenClassrooms.
 
@@ -539,8 +626,11 @@ Les fichiers de départ, l'application Angular et les journaux Nginx sont fourni
 - [Documentation Elastic](https://www.elastic.co/guide/)
 - [Documentation OpenSearch](https://docs.opensearch.org/)
 - [Documentation Python](https://docs.python.org/3/)
+- [Documentation HAProxy](https://docs.haproxy.org/2.8/configuration.html)
+- [Health Checks HAProxy](https://www.haproxy.com/documentation/haproxy-configuration-tutorials/service-reliability/health-checks/)
+- [Image nginxdemos/hello](https://hub.docker.com/r/nginxdemos/hello/)
 
-## 13. Conclusion
+## 14. Conclusion
 
 Ce projet permet de mettre en pratique une démarche DevOps associant automatisation des infrastructures, gestion de configuration, déploiement applicatif, conteneurisation et observabilité.
 
@@ -553,6 +643,8 @@ L'exercice 2 a permis de mettre en œuvre deux solutions d'indexation, d'analyse
 
 La réalisation AWS de l'exercice 2 illustre la réutilisation des compétences acquises dans l'exercice 1 pour répondre à un nouveau besoin technique.
 
+L’exercice 3 a démontré la répartition Round Robin, la détection d’une panne applicative, la continuité après détection et la réintégration automatique avec HAProxy sur AWS.
+
 Les tests d'idempotence, de persistance des données et de destruction des infrastructures complètent les validations fonctionnelles.
 
 La documentation et l'organisation du dépôt facilitent la compréhension, la maintenance et la reproduction des différentes réalisations.
@@ -563,4 +655,4 @@ La documentation et l'organisation du dépôt facilitent la compréhension, la m
 
 Formation OpenClassrooms
 
-Infrastructure as Code | Automatisation | Conteneurisation | Monitoring | Logging | AWS
+Infrastructure as Code | Automatisation | Conteneurisation | Monitoring | Logging | Load Balancing | AWS
