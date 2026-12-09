@@ -784,7 +784,7 @@ Vérifier également dans la console AWS :
 | Paires de clés AWS de cet exercice | 0 |
 
 Les sept ressources du déploiement initial ont été détruites.
-La destruction du nouvel environnement à cinq ressources reste à confirmer.
+La destruction du nouvel environnement a été réalisée avec succès. Terraform a confirmé la suppression des cinq ressources.
 La clé SSH habituelle locale doit être conservée pour les autres exercices.
 
 Le coût définitif de l'exercice reste à confirmer dans
@@ -836,7 +836,7 @@ Les tests fonctionnels chiffrés ci-dessous proviennent du déploiement initial.
 | EC2 Instance Connect | HAProxy confirmé par capture, Webservers selon retour utilisateur |
 | Reprise automatique après redémarrage | Confirmée selon retour utilisateur |
 | Livrable actualisé | Récupéré, IP vérifiées et intégrité SHA-256 validée |
-| Destruction du nouvel environnement | À confirmer |
+| Destruction du nouvel environnement | Validée : 5 ressources détruites |
 
 ## 22. Limites et améliorations possibles
 

@@ -201,7 +201,7 @@ Résultat attendu :
 Destroy complete! Resources: 5 destroyed.
 ```
 
-La destruction de ce nouvel environnement reste à confirmer. La clé SSH habituelle locale doit être conservée pour les autres exercices.
+La destruction de ce nouvel environnement a été réalisée avec succès : cinq ressources supprimées. La clé SSH habituelle locale doit être conservée pour les autres exercices.
 
 Cette démarche permet de maîtriser la consommation des crédits AWS. Le coût définitif reste à confirmer.
 
@@ -262,4 +262,4 @@ La répartition Round Robin, les contrôles de disponibilité, la détection d'u
 
 Le redéploiement du 9 décembre 2026 a simplifié les accès AWS et SSH ainsi que la reprise des applications après redémarrage, tout en conservant la configuration manuelle de HAProxy.
 
-Le livrable principal a été actualisé. L'environnement initial a été intégralement détruit ; la destruction du nouvel environnement reste à confirmer après les dernières vérifications.
+Le livrable principal a été actualisé. L'environnement initial a été intégralement détruit ; la destruction du nouvel environnement a également été confirmée par Terraform.

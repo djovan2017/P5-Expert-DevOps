@@ -408,7 +408,7 @@ Le champ Server name distingue les deux applications ; leur adresse Docker inter
 - [Guide technique AWS](Exercice_3/aws/README.md)
 - [Livrable HAProxy](Exercice_3/aws/haproxy.cfg)
 
-Les IP privées du livrable doivent être actualisées manuellement lors d'un nouveau provisionnement. La configuration simplifiée a été déployée le 9 décembre 2026. La connexion navigateur et la reprise des applications après arrêt/redémarrage des Webservers ont été confirmées selon le retour de test. Les IP publiques peuvent changer lors de ce redémarrage ; les IP privées principales sont conservées. Le fichier HAProxy a été récupéré avec la clé habituelle. La nouvelle comparaison SHA-256 a confirmé l’intégrité du livrable actualisé. La destruction du nouvel environnement reste à confirmer. Aucun nouveau test de panne chiffré n'a été documenté.
+Les IP privées du livrable doivent être actualisées manuellement lors d'un nouveau provisionnement. La configuration simplifiée a été déployée le 9 décembre 2026. La connexion navigateur et la reprise des applications après arrêt/redémarrage des Webservers ont été confirmées selon le retour de test. Les IP publiques peuvent changer lors de ce redémarrage ; les IP privées principales sont conservées. Le fichier HAProxy a été récupéré avec la clé habituelle. La nouvelle comparaison SHA-256 a confirmé l’intégrité du livrable actualisé. La destruction du nouvel environnement a été réalisée avec succès : cinq ressources supprimées. Aucun nouveau test de panne chiffré n'a été documenté.
 
 ## 6. Technologies et versions
 
@@ -495,7 +495,7 @@ Les ressources ont été provisionnées uniquement pour les besoins des déploie
 
 Ce bilan exclut les reprovisionnements de démonstration.
 
-Les trois infrastructures AWS initiales ont été détruites après validation de leur fonctionnement. La configuration simplifiée de l’exercice 3 comporte désormais cinq ressources (trois EC2, un groupe de sécurité et une paire de clés AWS). Le plan de migration indiquait 4 créations, 1 modification et 6 suppressions. Ce redéploiement est exclu du bilan historique ci-dessus ; sa destruction reste à confirmer. La clé SSH locale habituelle doit être conservée.
+Les trois infrastructures AWS initiales ont été détruites après validation de leur fonctionnement. La configuration simplifiée de l’exercice 3 comporte désormais cinq ressources (trois EC2, un groupe de sécurité et une paire de clés AWS). Le plan de migration indiquait 4 créations, 1 modification et 6 suppressions. Ce redéploiement est exclu du bilan historique ci-dessus ; sa destruction a été confirmée par Terraform. La clé SSH locale habituelle doit être conservée.
 
 Pour l'exercice 2, la résiliation de l'instance EC2 et la suppression du volume EBS ont également été vérifiées dans la console AWS.
 
@@ -585,7 +585,7 @@ Les exports NDJSON contiennent les objets de visualisation, mais pas les journau
 | Exercice 3 – Simplification AWS et SSH, redéploiement | Réalisés |
 | Exercice 3 – EC2 Instance Connect et reprise automatique | Confirmés selon les retours de test |
 | Exercice 3 – Intégrité du livrable actualisé | Validée |
-| Exercice 3 – Destruction du nouvel environnement | À confirmer |
+| Exercice 3 – Destruction du nouvel environnement | Validée : 5 ressources détruites |
 | Exercice 3 – Publication GitHub | Version initiale publiée ; corrections à publier |
 | Documentation technique | Rédigée |
 
