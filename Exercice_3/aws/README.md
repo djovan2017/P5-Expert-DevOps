@@ -90,43 +90,32 @@ Le fichier haproxy.cfg constitue le livrable principal de l'exercice.
 
 Le starter-kit OpenClassrooms a été conservé autant que possible.
 
-Les adaptations apportées à main.tf sont limitées aux besoins
-de compatibilité et de sécurité de l'environnement utilisé.
-
 | Élément | Modification |
 |---|---|
 | Région AWS | us-east-1 remplacée par eu-north-1 |
-| AMI | Ubuntu 24.04 LTS disponible dans la région Stockholm |
-| Accès SSH | Restriction à une adresse IPv4 autorisée |
-| Clé SSH locale | Utilisation du format OpenSSH |
+| AMI | Ubuntu 24.04 LTS dans Stockholm |
+| Profil AWS | p5-devops déclaré dans le provider Terraform |
+| SSH local | Adresse IPv4 autorisée et clé habituelle p5_aws_ed25519 |
+| SSH navigateur | EC2 Instance Connect, plage régionale autorisée |
+| Docker | Politique de redémarrage unless-stopped |
 
-Le script install-webserver.sh a été conservé sans modification.
+La génération de clé TLS et du fichier PEM local a été supprimée.
+Terraform importe uniquement la clé publique existante dans AWS et utilise
+la clé privée locale pour ses provisioners SSH. La clé privée habituelle
+n'est pas créée ni supprimée par Terraform.
 
-L'architecture initiale à trois instances EC2 et les mécanismes
-de provisionnement Terraform ont également été conservés.
+Le premier déploiement utilisait une clé générée dont le format avait nécessité
+une correction. Cette méthode est désormais remplacée par la clé habituelle.
 
-Ansible n'est pas utilisé dans cet exercice.
+Le script install-webserver.sh lance désormais le conteneur avec :
 
-### Correction du format de clé SSH
-
-Lors du premier déploiement, la clé privée générée au format PEM
-n'était pas reconnue par le client OpenSSH.
-
-Une clé au format OpenSSH a été extraite depuis Terraform pour
-permettre les connexions SSH pendant l'exercice.
-
-La correction définitive suivante a ensuite été apportée au bloc
-local_sensitive_file :
-
-```hcl
-content = tls_private_key.my_ssh_key.private_key_openssh
+```bash
+sudo docker run -d --restart unless-stopped -p 80:80 nginxdemos/hello
 ```
 
-Les blocs connection utilisés par Terraform conservent
-private_key_pem, car le provisionnement distant fonctionnait.
-
-Cette correction finale a été validée avec terraform validate,
-mais n'a pas fait l'objet d'un nouveau déploiement AWS.
+L'architecture à trois instances, les provisioners Terraform et la configuration
+manuelle de HAProxy sont conservés. Ansible n'est pas utilisé. Aucun modèle
+HAProxy dynamique n'est nécessaire pour cet exercice.
 
 ## 6. Prérequis
 
@@ -151,38 +140,45 @@ curl --version
 
 ## 7. Authentification AWS
 
-Se positionner dans le répertoire de travail :
+Depuis le poste local :
 
 ```bash
 cd ~/Formation_Expert_devops/Projet_5/Exercice_3/aws
+aws sts get-caller-identity --profile p5-devops
 ```
 
-Utiliser le profil AWS CLI configuré pour le projet :
+Le profil p5-devops doit être configuré au préalable (si nécessaire,
+`aws configure --profile p5-devops`). Le provider AWS de main.tf utilise :
+
+```hcl
+provider "aws" {
+  region  = "eu-north-1"
+  profile = "p5-devops"
+}
+```
+
+Aucun export de variable AWS n'est nécessaire. Les identifiants doivent rester
+hors du dépôt Git. Éviter les variables d'identification AWS concurrentes.
+
+Vérifier la présence de la clé SSH habituelle :
 
 ```bash
-export AWS_PROFILE=p5-devops
+ls -l ~/.ssh/p5_aws_ed25519 ~/.ssh/p5_aws_ed25519.pub
 ```
 
-Vérifier l'identité AWS :
+Si la paire n'existe pas, la créer avec `ssh-keygen -t ed25519 -f ~/.ssh/p5_aws_ed25519`.
+Ne jamais écraser une clé existante. La clé privée doit être protégée (mode 600)
+et utilisable par le provisioner Terraform.
 
-```bash
-aws sts get-caller-identity
-```
-
-Le profil p5-devops doit être configuré au préalable.
-
-Les identifiants AWS ne doivent jamais être enregistrés dans
-le dépôt Git.
-
-Avant le provisionnement, vérifier les crédits disponibles,
-les restrictions du compte et la disponibilité des ressources
-dans la région eu-north-1.
+Avant le provisionnement, vérifier les crédits, les autorisations du compte
+et la disponibilité des ressources dans la région eu-north-1.
 
 ## 8. Configuration de la sécurité SSH
 
 Le groupe de sécurité autorise :
 
 - SSH sur le port 22 depuis une adresse IPv4 autorisée ;
+- SSH sur le port 22 depuis la plage EC2 Instance Connect Stockholm (13.48.4.200/30, vérifiée le 9 décembre 2026) ;
 - HTTP sur le port 80 depuis Internet ;
 - les communications sortantes IPv4.
 
@@ -207,6 +203,13 @@ Le fichier terraform.tfvars.example contient une adresse
 réservée à la documentation.
 
 Le véritable fichier terraform.tfvars est exclu du dépôt Git.
+
+La plage EC2 Instance Connect doit être revérifiée si AWS la modifie.
+La connexion navigateur nécessite également une IP publique, le logiciel
+EC2 Instance Connect sur Ubuntu et les permissions IAM appropriées, notamment
+`ec2-instance-connect:SendSSHPublicKey`.
+Si l'adresse publique du poste local change, actualiser terraform.tfvars
+et appliquer la modification du groupe de sécurité avant le SSH local.
 
 ## 9. Provisionnement de l'infrastructure
 
@@ -237,7 +240,7 @@ terraform plan -out=tfplan
 Résultat attendu pour un environnement vide :
 
 ```text
-Plan: 7 to add, 0 to change, 0 to destroy.
+Plan: 5 to add, 0 to change, 0 to destroy.
 ```
 
 Après vérification du plan, lancer le provisionnement :
@@ -246,10 +249,10 @@ Après vérification du plan, lancer le provisionnement :
 terraform apply tfplan
 ```
 
-Résultat obtenu pendant l'exercice :
+Résultat attendu pour un environnement vide :
 
 ```text
-Apply complete! Resources: 7 added, 0 changed, 0 destroyed.
+Apply complete! Resources: 5 added, 0 changed, 0 destroyed.
 ```
 
 ### Ressources Terraform
@@ -258,10 +261,8 @@ Apply complete! Resources: 7 added, 0 changed, 0 destroyed.
 |---|---:|
 | Instances EC2 | 3 |
 | Groupe de sécurité | 1 |
-| Clé privée TLS | 1 |
 | Paire de clés AWS | 1 |
-| Fichier de clé privée locale | 1 |
-| Total | 7 |
+| Total | 5 |
 
 Afficher les informations d'accès :
 
@@ -275,10 +276,16 @@ Afficher uniquement les informations nécessaires :
 terraform output haproxy_http
 terraform output haproxy_ssh
 terraform output webserver_ssh
+terraform output webserver_private_ips
+terraform output webserver_http
 ```
 
 Ne pas publier les fichiers d'état ou les plans Terraform,
 car ils peuvent contenir des informations sensibles.
+
+Lors de la migration de la version initiale, le plan a indiqué 4 créations,
+1 modification et 6 suppressions. Les trois instances ont été remplacées
+avec la nouvelle paire de clés. Les anciens disques système sont supprimés.
 
 ## 10. Vérification des serveurs applicatifs
 
@@ -286,6 +293,7 @@ Identifier les adresses publiques et privées des instances :
 
 ```bash
 aws ec2 describe-instances \
+  --profile p5-devops \
   --region eu-north-1 \
   --filters "Name=instance-state-name,Values=running" \
   --query 'Reservations[].Instances[].{Name:Tags[?Key==`Name`]|[0].Value,PrivateIP:PrivateIpAddress,PublicIP:PublicIpAddress}' \
@@ -328,6 +336,16 @@ Le champ Server name permet de distinguer les deux applications.
 
 ## 11. Configuration de HAProxy
 
+### Connexion depuis la console AWS
+
+Dans EC2, région Stockholm, sélectionner OpenClassrooms-P5-HAProxy,
+cliquer sur **Se connecter**, choisir **EC2 Instance Connect**, utiliser
+l'adresse IP publique et l'utilisateur ubuntu, puis cliquer sur **Se connecter**.
+Le terminal s'ouvre dans le navigateur sans clé locale ni export de variable.
+La même procédure s'applique aux deux Webservers.
+
+### Connexion SSH locale (alternative)
+
 Afficher la commande de connexion :
 
 ```bash
@@ -349,6 +367,8 @@ Vérifier le service :
 ```bash
 sudo systemctl status haproxy --no-pager
 ```
+
+Depuis le poste local, récupérer les IP privées avec `terraform output webserver_private_ips`.
 
 Depuis HAProxy, vérifier la communication avec les deux
 serveurs applicatifs :
@@ -456,7 +476,7 @@ done
 Remplacer les adresses et identifiants par les valeurs
 du déploiement en cours.
 
-### Résultats obtenus
+### Résultats obtenus lors du déploiement initial
 
 | Indicateur | Résultat |
 |---|---:|
@@ -520,7 +540,7 @@ Serveur: webserver1 | Etat: UP | Controle: L7OK | Code HTTP: 200
 
 ## 14. Simulation d'une panne applicative
 
-Se connecter en SSH au serveur Webserver-0.
+Se connecter au serveur Webserver-0 via EC2 Instance Connect ou SSH local.
 
 Identifier le conteneur :
 
@@ -542,7 +562,7 @@ sudo docker ps -a
 
 Depuis HAProxy, consulter de nouveau les statistiques.
 
-Résultat observé après détection de la panne :
+Résultat observé lors du test initial, après détection de la panne :
 
 | Serveur | État | Contrôle | Code HTTP |
 |---|---|---|---|
@@ -557,7 +577,7 @@ de la répartition de charge.
 Depuis le poste local, envoyer plusieurs requêtes HTTP
 vers le Load Balancer.
 
-Pendant l'indisponibilité du serveur 0, toutes les réponses
+Lors du test initial, pendant l'indisponibilité du serveur 0, toutes les réponses
 observées provenaient du serveur 1.
 
 | Indicateur | Résultat observé |
@@ -610,13 +630,32 @@ Relancer le test de dix requêtes HTTP.
 Le serveur a été automatiquement réintégré sans
 redémarrage manuel du service HAProxy.
 
+### Persistance après arrêt et redémarrage EC2
+
+Arrêter puis redémarrer les Webservers depuis la console AWS, sans les terminer.
+Attendre leur démarrage et vérifier le Load Balancer dans le navigateur.
+Docker doit démarrer avec Ubuntu et relancer les conteneurs grâce à
+`unless-stopped`, sauf si ceux-ci ont été explicitement arrêtés auparavant.
+Dans ce dernier cas, les redémarrer avec `sudo docker start <ID_CONTENEUR>`.
+
+Les IP publiques peuvent changer, mais les IP privées principales sont
+conservées lors d'un arrêt/redémarrage ordinaire. HAProxy ne nécessite donc
+pas de nouvelle configuration. Si HAProxy lui-même est arrêté puis redémarré,
+utiliser sa nouvelle IP publique. Les outputs Terraform peuvent être anciens
+jusqu'à une actualisation de l'état ; consulter la console AWS pour les IP courantes.
+
+La reprise après redémarrage des Webservers a été confirmée par le retour
+utilisateur lors du redéploiement du 9 décembre 2026. Les trois contrôles AWS
+étaient réussis pour chaque instance. Aucun nouveau comptage de dix requêtes
+n'a été fourni pour ce redéploiement.
+
 ## 17. Récupération du livrable
 
 Depuis le poste local, récupérer la configuration réellement
 utilisée sur le serveur HAProxy :
 
 ```bash
-scp -i ~/.ssh/aws_openclassrooms_edo_p5.pem \
+scp -i ~/.ssh/p5_aws_ed25519 \
   -o IdentitiesOnly=yes \
   ubuntu@<IP_PUBLIQUE_HAPROXY>:/etc/haproxy/haproxy.cfg \
   ./haproxy.cfg
@@ -625,8 +664,7 @@ scp -i ~/.ssh/aws_openclassrooms_edo_p5.pem \
 Cette commande utilise le chemin de clé prévu par la
 configuration Terraform corrigée.
 
-Pendant le déploiement initial, une clé de remplacement
-au format OpenSSH a été utilisée.
+Utiliser l’adresse publique actuelle de HAProxy, visible dans la console AWS.
 
 Vérifier l'intégrité du fichier local :
 
@@ -637,7 +675,7 @@ sha256sum haproxy.cfg
 Comparer avec le fichier distant :
 
 ```bash
-ssh -i ~/.ssh/aws_openclassrooms_edo_p5.pem \
+ssh -i ~/.ssh/p5_aws_ed25519 \
   -o IdentitiesOnly=yes \
   ubuntu@<IP_PUBLIQUE_HAPROXY> \
   'sha256sum /etc/haproxy/haproxy.cfg'
@@ -645,14 +683,10 @@ ssh -i ~/.ssh/aws_openclassrooms_edo_p5.pem \
 
 Les deux empreintes SHA-256 doivent être identiques.
 
-Empreinte obtenue pendant l'exercice :
-
-```text
-e17e4e9b2da9e424fb1345f74be36db5671b0035c1c2eabacd8317cc8bd08ce9
-```
-
-L'intégrité du livrable a été vérifiée avant la destruction
-de l'infrastructure.
+L'empreinte du fichier initial avait été vérifiée avant la destruction du
+premier environnement. Le fichier a été récupéré à nouveau le 9 décembre
+avec les IP privées 172.31.41.167 et 172.31.36.101. La nouvelle comparaison
+SHA-256 a confirmé que les fichiers local et distant sont identiques.
 
 ## 18. Commandes utiles
 
@@ -702,14 +736,13 @@ Toujours supprimer les ressources après les démonstrations.
 Depuis le poste local :
 
 ```bash
-export AWS_PROFILE=p5-devops
 terraform plan -destroy
 ```
 
 Résultat attendu :
 
 ```text
-Plan: 0 to add, 0 to change, 7 to destroy.
+Plan: 0 to add, 0 to change, 5 to destroy.
 ```
 
 Détruire l'infrastructure :
@@ -718,10 +751,10 @@ Détruire l'infrastructure :
 terraform destroy
 ```
 
-Résultat obtenu :
+Résultat attendu :
 
 ```text
-Destroy complete! Resources: 7 destroyed.
+Destroy complete! Resources: 5 destroyed.
 ```
 
 Vérifier l'état Terraform :
@@ -740,7 +773,7 @@ Vérifier également dans la console AWS :
 - les groupes de sécurité créés pour l'exercice ;
 - les paires de clés.
 
-### État final constaté
+### État final attendu pour les ressources de cet exercice
 
 | Ressource | Quantité restante |
 |---|---:|
@@ -748,12 +781,11 @@ Vérifier également dans la console AWS :
 | Instances EC2 actives | 0 |
 | Volumes EBS | 0 |
 | Adresses IP élastiques | 0 |
-| Paires de clés AWS | 0 |
+| Paires de clés AWS de cet exercice | 0 |
 
-Les sept ressources Terraform ont été détruites.
-
-Les copies manuelles de la clé SSH de l'exercice ont
-également été supprimées du poste local.
+Les sept ressources du déploiement initial ont été détruites.
+La destruction du nouvel environnement à cinq ressources reste à confirmer.
+La clé SSH habituelle locale doit être conservée pour les autres exercices.
 
 Le coût définitif de l'exercice reste à confirmer dans
 la facturation AWS.
@@ -774,13 +806,15 @@ Les éléments suivants sont exclus de Git :
 Les fichiers d'état Terraform peuvent contenir des clés
 privées et d'autres informations sensibles.
 
-Les permissions des fichiers d'état locaux ont été
-restreintes à 600.
+Protéger les fichiers d'état et leurs sauvegardes avec des permissions 600.
+Les anciennes sauvegardes peuvent encore contenir la clé générée initialement.
 
 Le fichier terraform.tfvars.example peut être publié,
 car il ne contient aucune adresse personnelle réelle.
 
 ## 21. Synthèse des résultats
+
+Les tests fonctionnels chiffrés ci-dessous proviennent du déploiement initial.
 
 | Test | Résultat |
 |---|---|
@@ -798,7 +832,11 @@ car il ne contient aucune adresse personnelle réelle.
 | Retour à la répartition Round Robin | Validé |
 | Intégrité du livrable | Validée |
 | Destruction des ressources AWS | Validée |
-| Correction finale Terraform | Validée localement |
+| Correction finale Terraform | Validation locale et remplacement des instances confirmés |
+| EC2 Instance Connect | HAProxy confirmé par capture, Webservers selon retour utilisateur |
+| Reprise automatique après redémarrage | Confirmée selon retour utilisateur |
+| Livrable actualisé | Récupéré, IP vérifiées et intégrité SHA-256 validée |
+| Destruction du nouvel environnement | À confirmer |
 
 ## 22. Limites et améliorations possibles
 
@@ -823,8 +861,8 @@ Les principales limites sont :
   n'ont pas été chronométrés.
 - Plusieurs combinaisons de paramètres Health Checks
   n'ont pas été comparées expérimentalement.
-- La correction finale du format de clé SSH n'a pas été
-  retestée sur une nouvelle infrastructure AWS.
+- La configuration manuelle de HAProxy est volontairement conservée.
+- Le nouveau déploiement n'a pas fait l'objet d'un nouveau test de panne chiffré documenté.
 
 Des améliorations possibles seraient :
 
@@ -848,10 +886,11 @@ La répartition Round Robin, la détection d'une panne,
 la continuité du service après détection et la réintégration
 automatique du serveur ont été démontrées.
 
-Le fichier haproxy.cfg a été récupéré et son intégrité vérifiée.
-
-L'infrastructure AWS a ensuite été intégralement détruite
-afin de préserver les crédits disponibles.
+Le fichier haproxy.cfg initial a été récupéré et son intégrité vérifiée.
+Le déploiement du 9 décembre a simplifié les accès et la reprise des applications.
+Le livrable a été actualisé avec les nouvelles IP privées.
+L'environnement initial a été détruit ; le nouvel environnement doit encore
+être supprimé après les dernières vérifications afin de préserver les crédits.
 
 ## 24. Références techniques
 

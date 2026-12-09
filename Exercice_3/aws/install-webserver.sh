@@ -16,4 +16,4 @@ sudo apt-get update
 sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
 # Lancement du conteneur nginxdemos/hello en tâche de fond
-sudo docker run -d -p 80:80 nginxdemos/hello
+sudo docker run -d --restart unless-stopped -p 80:80 nginxdemos/hello

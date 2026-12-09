@@ -25,7 +25,7 @@ Ce projet a pour objectif de mettre en pratique plusieurs compétences fondament
 | Exercice 1 – Déploiement applicatif sur AWS | Terraform, Ansible, EC2, Nginx, Angular | Terminé |
 | Exercice 2 – Monitoring et logging local | Docker Compose, Elasticsearch, Kibana | Terminé |
 | Exercice 2 – Monitoring et logging sur AWS | Terraform, Ansible, EC2, Docker Compose, OpenSearch, Python | Terminé |
-| Exercice 3 – Load Balancer HAProxy sur AWS | Terraform, EC2, Docker, HAProxy | Tests techniques terminés |
+| Exercice 3 – Load Balancer HAProxy sur AWS | Terraform, EC2, Docker, HAProxy | Tests initiaux validés ; accès simplifiés, vérifications finales en cours |
 
 La réalisation AWS de l'exercice 2 constitue un approfondissement complémentaire permettant de réutiliser les pratiques d'automatisation mises en œuvre dans l'exercice 1.
 
@@ -373,16 +373,21 @@ Trois instances t3.micro sous Ubuntu 24.04 LTS ont été déployées dans la ré
 
 ### 5.2. Réalisations
 
-- Adaptation minimale du starter-kit Terraform : région, AMI, restriction SSH et correction finale du format de clé locale.
-- Conservation du script Bash d'installation, sans ajout d'Ansible.
+- Adaptation du starter-kit Terraform : région, AMI, profil `p5-devops` intégré au provider et restriction SSH au poste local et à la plage EC2 Instance Connect de Stockholm.
+- Réutilisation de la paire de clés `~/.ssh/p5_aws_ed25519`, sans génération de clé privée par Terraform ni export manuel de variables AWS.
+- Connexion directe aux instances depuis la console AWS avec EC2 Instance Connect, utilisateur `ubuntu`.
+- Adaptation du script Bash : politique Docker `--restart unless-stopped`, sans ajout d'Ansible.
 - Configuration du frontend HTTP sur le port 80 et du backend Round Robin.
 - Contrôles HTTP GET / avec code attendu 200, intervalle 2 s, timeout de contrôle 2 s, fall 3 et rise 2.
 - Arrêt manuel puis redémarrage du conteneur du serveur 0.
 - Vérification de la continuité après détection et de la réintégration automatique.
 - Récupération du fichier haproxy.cfg et comparaison des empreintes SHA-256.
-- Destruction des sept ressources Terraform.
+- Destruction des sept ressources Terraform initiales.
+- Redéploiement avec la configuration simplifiée à cinq ressources et récupération du livrable actualisé.
 
 ### 5.3. Résultats
+
+Les résultats chiffrés ci-dessous correspondent au déploiement initial.
 
 | Test | Résultat observé |
 |---|---|
@@ -393,7 +398,7 @@ Trois instances t3.micro sous Ubuntu 24.04 LTS ont été déployées dans la ré
 | Rétablissement | Deux serveurs UP sans redémarrage de HAProxy |
 | Round Robin après rétablissement | 10 réponses, 5 par serveur |
 | Intégrité du livrable | Empreintes locale et distante identiques |
-| Ressources Terraform détruites | 7 |
+| Ressources Terraform détruites (déploiement initial) | 7 |
 
 Le champ Server name distingue les deux applications ; leur adresse Docker interne peut être identique sur des hôtes distincts. Les tests ne garantissent pas une absence d'erreurs pendant la détection de la panne.
 
@@ -403,7 +408,7 @@ Le champ Server name distingue les deux applications ; leur adresse Docker inter
 - [Guide technique AWS](Exercice_3/aws/README.md)
 - [Livrable HAProxy](Exercice_3/aws/haproxy.cfg)
 
-Les IP privées du livrable doivent être actualisées lors d'un nouveau déploiement. La correction finale de la clé SSH a été validée localement avec Terraform, sans nouveau provisionnement AWS.
+Les IP privées du livrable doivent être actualisées manuellement lors d'un nouveau provisionnement. La configuration simplifiée a été déployée le 9 décembre 2026. La connexion navigateur et la reprise des applications après arrêt/redémarrage des Webservers ont été confirmées selon le retour de test. Les IP publiques peuvent changer lors de ce redémarrage ; les IP privées principales sont conservées. Le fichier HAProxy a été récupéré avec la clé habituelle. La nouvelle comparaison SHA-256 a confirmé l’intégrité du livrable actualisé. La destruction du nouvel environnement reste à confirmer. Aucun nouveau test de panne chiffré n'a été documenté.
 
 ## 6. Technologies et versions
 
@@ -439,9 +444,9 @@ Les IP privées du livrable doivent être actualisées lors d'un nouveau déploi
 | Traitement des données | Expressions régulières et Python |
 | Intégration API | Utilisation de l'API Bulk OpenSearch |
 | Visualisation | Kibana et OpenSearch Dashboards |
-| Sécurité | SSH, groupes de sécurité AWS, chiffrement EBS |
+| Sécurité | SSH, EC2 Instance Connect, groupes de sécurité AWS, chiffrement EBS |
 | Idempotence | Exécutions successives des playbooks Ansible |
-| Persistance | Volumes Docker et stockage EBS |
+| Persistance | Volumes Docker, stockage EBS et redémarrage automatique des applications de l’exercice 3 |
 | Gestion des coûts | Arrêt et destruction des ressources cloud |
 | Gestion de versions | Git et GitHub |
 | Documentation | README et procédures techniques |
@@ -455,6 +460,7 @@ Plusieurs mesures de sécurité ont été appliquées au cours de la réalisatio
 - Restriction des accès SSH.
 - Authentification par clé SSH.
 - Utilisation d'un profil AWS CLI dédié.
+- Exercice 3 : profil intégré au provider Terraform, réutilisation de la clé SSH habituelle et accès navigateur EC2 Instance Connect limité à la plage régionale autorisée.
 - Exclusion des identifiants et fichiers sensibles du dépôt Git.
 - Exposition locale des services Elasticsearch et Kibana.
 - Exposition locale des services OpenSearch et OpenSearch Dashboards sur EC2.
@@ -489,7 +495,7 @@ Les ressources ont été provisionnées uniquement pour les besoins des déploie
 
 Ce bilan exclut les reprovisionnements de démonstration.
 
-Les trois infrastructures AWS ont été détruites après validation de leur fonctionnement.
+Les trois infrastructures AWS initiales ont été détruites après validation de leur fonctionnement. La configuration simplifiée de l’exercice 3 comporte désormais cinq ressources (trois EC2, un groupe de sécurité et une paire de clés AWS). Le plan de migration indiquait 4 créations, 1 modification et 6 suppressions. Ce redéploiement est exclu du bilan historique ci-dessus ; sa destruction reste à confirmer. La clé SSH locale habituelle doit être conservée.
 
 Pour l'exercice 2, la résiliation de l'instance EC2 et la suppression du volume EBS ont également été vérifiées dans la console AWS.
 
@@ -575,8 +581,12 @@ Les exports NDJSON contiennent les objets de visualisation, mais pas les journau
 | Exercice 3 – Provisionnement et configuration HAProxy | Terminé |
 | Exercice 3 – Round Robin et Health Checks | Validés |
 | Exercice 3 – Continuité après détection et réintégration | Validées |
-| Exercice 3 – Intégrité du livrable et destruction AWS | Validées |
-| Exercice 3 – Captures et publication GitHub | À finaliser |
+| Exercice 3 – Intégrité du livrable et destruction AWS initiales | Validées |
+| Exercice 3 – Simplification AWS et SSH, redéploiement | Réalisés |
+| Exercice 3 – EC2 Instance Connect et reprise automatique | Confirmés selon les retours de test |
+| Exercice 3 – Intégrité du livrable actualisé | Validée |
+| Exercice 3 – Destruction du nouvel environnement | À confirmer |
+| Exercice 3 – Publication GitHub | Version initiale publiée ; corrections à publier |
 | Documentation technique | Rédigée |
 
 Ces statuts correspondent aux réalisations et validations techniques effectuées pendant le projet. Ils ne constituent pas une validation pédagogique officielle.
@@ -590,7 +600,7 @@ Les principales limites identifiées sont :
 - Utilisation d'architectures à nœud unique.
 - Absence de haute disponibilité complète : HAProxy reste un point unique de défaillance et les trois instances de l’exercice 3 partagent une zone de disponibilité.
 - Exercice 3 : HTTP non chiffré, backends directement accessibles sur le port 80, absence de tests de charge et de mesure des délais de basculement.
-- Exercice 3 : plusieurs réglages de Health Checks non comparés expérimentalement et correction SSH finale non retestée sur AWS.
+- Exercice 3 : plusieurs réglages de Health Checks non comparés expérimentalement, configuration HAProxy manuelle après nouveau provisionnement et absence de nouveau test de panne chiffré après simplification.
 - Sécurité applicative désactivée pour Elasticsearch et OpenSearch.
 - Importation ponctuelle de journaux historiques.
 - Absence de collecte continue des logs.
@@ -645,7 +655,9 @@ La réalisation AWS de l'exercice 2 illustre la réutilisation des compétences 
 
 L’exercice 3 a démontré la répartition Round Robin, la détection d’une panne applicative, la continuité après détection et la réintégration automatique avec HAProxy sur AWS.
 
-Les tests d'idempotence, de persistance des données et de destruction des infrastructures complètent les validations fonctionnelles.
+La simplification de l’exercice 3 a permis de réutiliser la clé SSH habituelle, de supprimer les exports manuels, de se connecter depuis la console AWS et de permettre la reprise automatique des conteneurs Docker, sans modifier l’architecture à trois instances.
+
+Les tests d'idempotence, de persistance des données et de destruction des infrastructures initiales complètent les validations fonctionnelles. Les dernières vérifications du nouvel environnement HAProxy restent à terminer.
 
 La documentation et l'organisation du dépôt facilitent la compréhension, la maintenance et la reproduction des différentes réalisations.
 
